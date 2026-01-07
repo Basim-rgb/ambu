@@ -14,26 +14,43 @@ class _LoginPageState extends State<LoginPage> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  void login() async {
+  final supabase = Supabase.instance.client;
+
+  Future<void> login() async {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
-    final response = await Supabase.instance.client
-        .from('ambulances')
-        .select()
-        .eq('email', email)
-        .eq('password', password)
-        .maybeSingle()
-        .execute();
-
-    if (response.error != null || response.data == null) {
+    if (email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Login failed! Check credentials')));
-    } else {
+        const SnackBar(content: Text('Email and password required')),
+      );
+      return;
+    }
+
+    try {
+      final data = await supabase
+          .from('ambulances')
+          .select()
+          .eq('email', email)
+          .eq('password', password)
+          .maybeSingle();
+
+      if (data == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid email or password')),
+        );
+        return;
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (context) => AmbulanceHome(ambulance: response.data)),
+          builder: (context) => AmbulanceHome(ambulance: data),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Login error: $e')),
       );
     }
   }
@@ -46,18 +63,31 @@ class _LoginPageState extends State<LoginPage> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            TextField(controller: emailController, decoration: const InputDecoration(labelText: 'Email')),
-            TextField(controller: passwordController, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
+            TextField(
+              controller: emailController,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            TextField(
+              controller: passwordController,
+              decoration: const InputDecoration(labelText: 'Password'),
+              obscureText: true,
+            ),
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: login, child: const Text('Login')),
+            ElevatedButton(
+              onPressed: login,
+              child: const Text('Login'),
+            ),
             TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const RegisterPage()),
-                  );
-                },
-                child: const Text('Register')),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const RegisterPage(),
+                  ),
+                );
+              },
+              child: const Text('Register'),
+            ),
           ],
         ),
       ),

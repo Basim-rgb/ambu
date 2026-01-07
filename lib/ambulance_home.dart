@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,29 +12,64 @@ class AmbulanceHome extends StatefulWidget {
 }
 
 class _AmbulanceHomeState extends State<AmbulanceHome> {
-  late Stream<Position> positionStream;
+  StreamSubscription<Position>? positionSubscription;
+  final supabase = Supabase.instance.client;
 
   @override
   void initState() {
     super.initState();
+    _startLocationTracking();
+  }
 
-    positionStream = Geolocator.getPositionStream(
-        desiredAccuracy: LocationAccuracy.high, distanceFilter: 10);
+  Future<void> _startLocationTracking() async {
+    // Permission handling
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
 
-    positionStream.listen((position) {
-      Supabase.instance.client.from('ambulances').update({
-        'location_lat': position.latitude,
-        'location_lng': position.longitude,
-      }).eq('id', widget.ambulance['id']).execute();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Location permission required')),
+      );
+      return;
+    }
+
+    positionSubscription = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      ),
+    ).listen((position) async {
+      try {
+        await supabase.from('ambulances').update({
+          'location_lat': position.latitude,
+          'location_lng': position.longitude,
+        }).eq('id', widget.ambulance['id']);
+      } catch (e) {
+        debugPrint('Location update error: $e');
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    positionSubscription?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Welcome, ${widget.ambulance['name']}')),
+      appBar: AppBar(
+        title: Text('Welcome, ${widget.ambulance['name']}'),
+      ),
       body: const Center(
-        child: Text('Live location tracking enabled.'),
+        child: Text(
+          'Live location tracking enabled.',
+          style: TextStyle(fontSize: 16),
+        ),
       ),
     );
   }
