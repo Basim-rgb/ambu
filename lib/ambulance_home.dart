@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'free_map_screen.dart';
 
 class AmbulanceHome extends StatefulWidget {
   final Map<String, dynamic> ambulance;
@@ -13,10 +14,10 @@ class AmbulanceHome extends StatefulWidget {
 }
 
 class _AmbulanceHomeState extends State<AmbulanceHome> {
-  // 🚑 Supabase client (Ambulance project)
+  // 🚑 Supabase client (ambulance project)
   final SupabaseClient supabase = Supabase.instance.client;
 
-  // 🚨 Supabase client (Accident project)
+  // 🚨 Supabase client (accident project)
   final SupabaseClient accidentSupabase = SupabaseClient(
     'https://fhqiewinlrphsaottdwe.supabase.co',
     'sb_publishable_bqccpo7V4lW_80gLJlcpaA_enoJKY1q',
@@ -66,40 +67,40 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
 
   // 🚨 Fetch latest accident (location + video)
   Future<void> _fetchLatestAccident() async {
-  try {
-    final data = await supabase
-        .from('accidents')
-        .select('latitude, longitude, video_url, timestamp')
-        .order('timestamp', ascending: false)
-        .limit(1)
-        .maybeSingle();
+    try {
+      final data = await accidentSupabase
+          .from('accidents')
+          .select('latitude, longitude, video_url, timestamp')
+          .order('timestamp', ascending: false)
+          .limit(1)
+          .maybeSingle();
 
-    debugPrint('ACCIDENT DATA: $data');
+      debugPrint('ACCIDENT DATA: $data');
 
-    if (data != null) {
-      setState(() {
-        accident = data;
-      });
+      if (data != null) {
+        setState(() {
+          accident = data;
+        });
 
-      final String? videoUrl = data['video_url'];
+        final String? videoUrl = data['video_url'];
 
-      if (videoUrl != null && videoUrl.isNotEmpty) {
-        _videoController = VideoPlayerController.networkUrl(
-          Uri.parse(videoUrl),
-        );
+        if (videoUrl != null && videoUrl.isNotEmpty) {
+          _videoController?.dispose();
+          _videoController = VideoPlayerController.networkUrl(
+            Uri.parse(videoUrl),
+          );
 
-        await _videoController!.initialize();
-        _videoController!.setLooping(true);
-        _videoController!.play();
+          await _videoController!.initialize();
+          _videoController!.setLooping(true);
+          _videoController!.play();
 
-        setState(() {});
+          setState(() {});
+        }
       }
+    } catch (e) {
+      debugPrint('Accident fetch error: $e');
     }
-  } catch (e) {
-    debugPrint('Accident fetch error: $e');
   }
-}
-
 
   @override
   void dispose() {
@@ -143,7 +144,26 @@ class _AmbulanceHomeState extends State<AmbulanceHome> {
                       style: const TextStyle(fontSize: 16),
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+
+                    // 🗺️ FREE MAP BUTTON
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.map),
+                      label: const Text('Open Navigation Map'),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FreeMapScreen(
+                              accidentLat: accident!['latitude'],
+                              accidentLng: accident!['longitude'],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 24),
 
                     const Text(
                       '🎥 Accident Video',
